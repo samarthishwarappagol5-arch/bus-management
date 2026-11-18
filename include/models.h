@@ -43,6 +43,8 @@ typedef struct {
     char password[MAX_PASSWORD];
     UserRole role;
     int active;
+    int failedattempts; 
+    int locked;
 } User;
 
 /* 
