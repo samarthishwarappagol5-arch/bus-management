@@ -5,7 +5,7 @@
  *   gcc -std=c11 -Wall -Wextra -pedantic -Iinclude src/module3.c -o module3.exe
  * Runtime data is stored in data/drivers.dat and data/buses.dat.
  */
-#include "models.h"
+#include "../include/models.h"
 #include "../include/module3.h"
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,11 +1,14 @@
 
 #include <stdio.h>
+
 #include "../include/auth.h"
 #include "../include/module2.h"
 #include "../include/module3.h"
 #include "../include/module4.h"
 #include "../include/module5.h"
 #include "../include/module6.h"
+#include "../include/studem.h"
+#include "../include/models.h"
 
 int main(void)
 {
@@ -16,7 +19,9 @@ int main(void)
 
     while (1)
     {
+        printf("\n====================================\n");
         printf(" SMART COLLEGE BUS MANAGEMENT\n");
+        printf("====================================\n");
         printf("1. Login\n");
         printf("0. Exit\n");
         printf("Enter your choice: ");
@@ -24,7 +29,14 @@ int main(void)
         if (scanf("%d", &choice) != 1)
         {
             printf("Invalid input.\n");
-            return 1;
+
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF)
+            {
+                /* Clear input buffer */
+            }
+
+            continue;
         }
 
         if (choice == 0)
@@ -58,20 +70,23 @@ int main(void)
 
                     default:
                         printf("Unknown Role\n");
+                        break;
                 }
 
+                /* Clear input buffer */
+                int ch;
+                while ((ch = getchar()) != '\n' && ch != EOF)
+                {
+                    /* Clear input buffer */
+                }
+
+                /* Super Admin: User and Role Management */
                 if (loggedInUser.role == SUPER_ADMIN)
                 {
-                    int ch;
-                    while ((ch = getchar()) != '\n' && ch != EOF) { }
                     module2Menu(loggedInUser.role);
                 }
-                else if (loggedInUser.role == TRANSPORT_ADMIN)
-                {
-                    int ch;
-                    while ((ch = getchar()) != '\n' && ch != EOF) { }
-                }
 
+                /* Super Admin and Transport Admin modules */
                 if (loggedInUser.role == SUPER_ADMIN ||
                     loggedInUser.role == TRANSPORT_ADMIN)
                 {
@@ -79,6 +94,21 @@ int main(void)
                     module4Menu(loggedInUser.role);
                     module5Menu(loggedInUser.role);
                     module6Menu(loggedInUser.role);
+
+                    /* Student Management */
+                    studentManagementMenu(&loggedInUser);
+                }
+
+                /* Student: View own student profile */
+                else if (loggedInUser.role == STUDENT)
+                {
+                    studentManagementMenu(&loggedInUser);
+                }
+
+                /* Driver access */
+                else if (loggedInUser.role == DRIVER)
+                {
+                    printf("Driver module will be available here.\n");
                 }
             }
         }
@@ -90,5 +120,3 @@ int main(void)
 
     return 0;
 }
-
-
