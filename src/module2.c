@@ -145,16 +145,18 @@ static void change_role(void) {
     i=target_index(id); if(i<0||!choose_role(&role))return; old=users[i].role; users[i].role=role;
     if(!save_users()){users[i].role=old;puts("Save failed; role reverted.");}else printf("Role saved as %s.\n",role_name(role));
 }
-int main(void) {
+void module2Menu(UserRole actorRole) {
     char input[16],*end; long choice;
-    if(!load_users())return 1;
-    puts("Module 2 - User & Role Management (standalone demonstration)");
-    puts("This demo treats the operator as Super Admin. Existing accounts are read from data/users.dat.");
+    if (actorRole != SUPER_ADMIN) {
+        puts("Access denied. Only the Super Admin can manage users.");
+        return;
+    }
+    if(!load_users())return;
+    puts("Module 2 - User & Role Management");
     for(;;){
         puts("\n1. Create User\n2. View All Users\n3. Update User\n4. Deactivate User\n5. Assign / Change Role\n6. Return / Exit");
         if(!read_line("Choice: ",input,sizeof input))break;
         choice=strtol(input,&end,10); while(*end==' ')end++; if(!*input||*end){puts("Enter a menu number.");continue;}
-        switch(choice){case 1:create_user();break;case 2:view_users();break;case 3:update_user();break;case 4:deactivate_user();break;case 5:change_role();break;case 6:return 0;default:puts("Invalid choice.");}
+        switch(choice){case 1:create_user();break;case 2:view_users();break;case 3:update_user();break;case 4:deactivate_user();break;case 5:change_role();break;case 6:return;default:puts("Invalid choice.");}
     }
-    return 0;
 }

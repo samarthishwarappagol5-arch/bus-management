@@ -1,6 +1,8 @@
 
 #include <stdio.h>
 #include "../include/auth.h"
+#include "../include/module2.h"
+#include "../include/module3.h"
 
 int main(void)
 {
@@ -54,6 +56,22 @@ int main(void)
                     default:
                         printf("Unknown Role\n");
                 }
+
+                if (loggedInUser.role == SUPER_ADMIN)
+                {
+                    int ch;
+                    while ((ch = getchar()) != '\n' && ch != EOF) { }
+                    module2Menu(loggedInUser.role);
+                }
+                else if (loggedInUser.role == TRANSPORT_ADMIN)
+                {
+                    int ch;
+                    while ((ch = getchar()) != '\n' && ch != EOF) { }
+                }
+
+                if (loggedInUser.role == SUPER_ADMIN ||
+                    loggedInUser.role == TRANSPORT_ADMIN)
+                    module3Menu(loggedInUser.role);
             }
         }
         else
@@ -64,3 +82,5 @@ int main(void)
 
     return 0;
 }
+
+
