@@ -25,11 +25,11 @@ void initializeUsers(void)
     }
 
     User users[] = {
-        {"STU001", "Student", "stu123", STUDENT, 1},
-        {"DRV001", "Driver", "drv123", DRIVER, 1},
-        {"ADM001", "Transport Admin", "adm123", TRANSPORT_ADMIN, 1},
-        {"ROOT001", "Super Admin", "root123", SUPER_ADMIN, 1}
-    };
+    {"STU001", "Student", "stu123", STUDENT, 1, 0, 0},
+    {"DRV001", "Driver", "drv123", DRIVER, 1, 0, 0},
+    {"ADM001", "Transport Admin", "adm123", TRANSPORT_ADMIN, 1, 0, 0},
+    {"ROOT001", "Super Admin", "root123", SUPER_ADMIN, 1, 0, 0}
+};
 
     size_t count = sizeof(users) / sizeof(users[0]);
 

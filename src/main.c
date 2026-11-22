@@ -1,6 +1,7 @@
 
 #include <stdio.h>
 #include "../include/auth.h"
+#include "../include/user_management.h"
 
 int main(void)
 {
@@ -30,31 +31,33 @@ int main(void)
         else if (choice == 1)
         {
             if (login(&loggedInUser))
-            {
-                printf("\nLogged in as: ");
+{
+    printf("\nLogged in as: ");
 
-                switch (loggedInUser.role)
-                {
-                    case STUDENT:
-                        printf("Student\n");
-                        break;
+    switch (loggedInUser.role)
+    {
+        case STUDENT:
+            printf("Student\n");
+            break;
 
-                    case DRIVER:
-                        printf("Driver\n");
-                        break;
+        case DRIVER:
+            printf("Driver\n");
+            break;
 
-                    case TRANSPORT_ADMIN:
-                        printf("Transport Admin\n");
-                        break;
+        case TRANSPORT_ADMIN:
+            printf("Transport Admin\n");
+            break;
 
-                    case SUPER_ADMIN:
-                        printf("Super Admin\n");
-                        break;
+        case SUPER_ADMIN:
+            printf("Super Admin\n");
 
-                    default:
-                        printf("Unknown Role\n");
-                }
-            }
+            userManagementMenu(&loggedInUser);
+            break;
+
+        default:
+            printf("Unknown Role\n");
+    }
+}
         }
         else
         {

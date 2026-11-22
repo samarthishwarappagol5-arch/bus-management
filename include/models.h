@@ -43,7 +43,7 @@ typedef struct {
     char password[MAX_PASSWORD];
     UserRole role;
     int active;
-    int failedattempts; 
+    int failedAttempts;
     int locked;
 } User;
 
