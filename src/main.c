@@ -3,6 +3,7 @@
 #include "../include/auth.h"
 #include "../include/module2.h"
 #include "../include/module3.h"
+#include "../include/module4.h"
 
 int main(void)
 {
@@ -71,7 +72,10 @@ int main(void)
 
                 if (loggedInUser.role == SUPER_ADMIN ||
                     loggedInUser.role == TRANSPORT_ADMIN)
+                {
                     module3Menu(loggedInUser.role);
+                    module4Menu(loggedInUser.role);
+                }
             }
         }
         else
