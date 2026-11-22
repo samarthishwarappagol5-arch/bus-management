@@ -8,6 +8,7 @@
 #include "../include/module5.h"
 #include "../include/module6.h"
 #include "../include/studem.h"
+#include "../include/fees.h"
 #include "../include/models.h"
 
 int main(void)
@@ -97,12 +98,18 @@ int main(void)
 
                     /* Student Management */
                     studentManagementMenu(&loggedInUser);
+
+                    /* Fees Management */
+                    feesManagementMenu(&loggedInUser);
                 }
 
-                /* Student: View own student profile */
+                /* Student access */
                 else if (loggedInUser.role == STUDENT)
                 {
                     studentManagementMenu(&loggedInUser);
+
+                    /* Fees Management */
+                    feesManagementMenu(&loggedInUser);
                 }
 
                 /* Driver access */
