@@ -104,11 +104,12 @@ void module3Menu(UserRole actorRole){char choice[16],*end;long n;
     if(actorRole!=TRANSPORT_ADMIN && actorRole!=SUPER_ADMIN){puts("Access denied. Administrator role required.");return;}
     make_dir("data");
     if(!load_records(DRIVER_FILE,drivers,sizeof(Driver),&driver_count)||!load_records(BUS_FILE,buses,sizeof(Bus),&bus_count))return;
-    puts("Module 3 - Driver and Bus Management");
+    puts("========== MODULE 3: DRIVER AND BUS MANAGEMENT ==========");
     for(;;){puts("\n1 Add driver\n2 View drivers\n3 Activate/deactivate driver\n4 Add bus\n5 View buses\n6 Activate/deactivate bus\n7 Update bus capacity\n0 Return to main menu");
         if(!line("Choice: ",choice,sizeof choice))return;
         n=strtol(choice,&end,10);while(*end==' ')end++;if(!*choice||*end){puts("Enter a menu number.");continue;}
         switch(n){case 1:add_driver();break;case 2:list_drivers();break;case 3:set_driver_status();break;case 4:add_bus();break;case 5:list_buses();break;case 6:set_bus_status();break;case 7:update_bus_capacity();break;case 0:return;default:puts("Invalid choice.");}
     }
 }
+
 

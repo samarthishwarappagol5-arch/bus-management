@@ -4,6 +4,7 @@
 #include "../include/module2.h"
 #include "../include/module3.h"
 #include "../include/module4.h"
+#include "../include/module5.h"
 
 int main(void)
 {
@@ -75,6 +76,7 @@ int main(void)
                 {
                     module3Menu(loggedInUser.role);
                     module4Menu(loggedInUser.role);
+                    module5Menu(loggedInUser.role);
                 }
             }
         }
