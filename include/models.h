@@ -23,6 +23,7 @@
 #define MAX_RESPONSE_TEXT 250
 #define MAX_DESCRIPTION 250
 #define MAX_MESSAGE 250
+#define MAX_ACADEMIC_YEAR 10
 
 /* 
    1. AUTHENTICATION AND USER MANAGEMENT
@@ -152,9 +153,8 @@ typedef struct {
     AttendanceStatus status;
 } Attendance;
 
-/* 
-   7. FEE MANAGEMENT
-  */
+
+/* 7. FEE MANAGEMENT */
 
 /* Fee payment status */
 typedef enum {
@@ -162,14 +162,17 @@ typedef enum {
     FEE_PAID
 } FeeStatus;
 
-/* Student transport fee record */
+/* Student semester-wise transport fee record */
 typedef struct {
     char feeId[MAX_ID];
     char studentId[MAX_ID];
+    int semester;
+    char academicYear[MAX_ACADEMIC_YEAR];
     double amount;
     FeeStatus status;
     char paymentDate[MAX_DATE];
 } FeeRecord;
+
 
 /* 
    8. COMPLAINT AND MAINTENANCE
