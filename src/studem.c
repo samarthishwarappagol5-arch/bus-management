@@ -3,6 +3,10 @@
 #include <string.h>
 #include <stdlib.h>
 #include "../include/studem.h"
+#include "../include/fees.h"
+#include "../include/notification.h"
+#include "../include/complaint.h"
+#include "../include/module5.h"
 
 #define STUDENT_FILE "data/students.dat"
 #define USER_FILE "data/users.dat"
@@ -89,6 +93,30 @@ static int isAdmin(const User *loggedInUser)
 
     return loggedInUser->role == TRANSPORT_ADMIN ||
            loggedInUser->role == SUPER_ADMIN;
+}
+
+static int ensureStudentDatabase(void)
+{
+    FILE *fp = fopen(STUDENT_FILE, "ab");
+    if (fp == NULL)
+    {
+        printf("Unable to initialize %s. Check that the data folder is writable.\n", STUDENT_FILE);
+        return 0;
+    }
+    return fclose(fp) == 0;
+}
+
+static void studentComplaintMenu(const User *student)
+{
+    int choice;
+    do
+    {
+        printf("\n========== MY COMPLAINTS ==========\n");
+        printf("1. Register Complaint\n2. View Complaint Status\n0. Back\n");
+        choice = readInteger("Enter your choice: ", 0, 2);
+        if (choice == 1) submitComplaint(student);
+        else if (choice == 2) viewMyComplaints(student);
+    } while (choice != 0);
 }
 
 /* Find an active Student login account */
@@ -200,6 +228,9 @@ int addStudent(const User *loggedInUser)
         printf("Access denied. Admin permission required.\n");
         return 0;
     }
+
+    if (!ensureStudentDatabase())
+        return 0;
 
     printf("\n========== ADD STUDENT ==========\n");
 
@@ -329,7 +360,7 @@ int searchStudent(const User *loggedInUser)
 
     if (fp == NULL)
     {
-        printf("Student database not found.\n");
+        printf("Student database is not initialized. Ask an administrator to add your student record.\n");
         return 0;
     }
 
@@ -530,7 +561,7 @@ int viewMyStudentProfile(const User *loggedInUser)
 
     if (fp == NULL)
     {
-        printf("Student database not found.\n");
+        printf("Student database is not initialized. Ask an administrator to add your student record.\n");
         return 0;
     }
 
@@ -573,10 +604,32 @@ void studentManagementMenu(const User *loggedInUser)
         return;
     }
 
-    /* Student can only view their own profile */
+    if (!ensureStudentDatabase())
+        return;
+
+    /* Student portal delegates to the existing feature modules. */
     if (loggedInUser->role == STUDENT)
     {
-        viewMyStudentProfile(loggedInUser);
+        do
+        {
+            printf("\n========== STUDENT MENU ==========\n");
+            printf("1. Manage Bus Fees\n");
+            printf("2. View Notifications\n");
+            printf("3. Register/View Complaints\n");
+            printf("4. View Trip Status\n");
+            printf("5. View My Student Profile\n");
+            printf("0. Logout / Back\n");
+            choice = readInteger("Enter your choice: ", 0, 5);
+            switch (choice)
+            {
+                case 1: feesManagementMenu(loggedInUser); break;
+                case 2: notificationManagementMenu(loggedInUser); break;
+                case 3: studentComplaintMenu(loggedInUser); break;
+                case 4: viewMyTripStatus(loggedInUser); break;
+                case 5: viewMyStudentProfile(loggedInUser); break;
+                case 0: break;
+            }
+        } while (choice != 0);
         return;
     }
 

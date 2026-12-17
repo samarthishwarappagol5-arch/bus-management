@@ -127,19 +127,39 @@ static int userExists(const char *userId)
     return 0;
 }
 
+static int activeStudentExists(const char *userId)
+{
+    FILE *fp = fopen(USER_FILE, "rb");
+    User user;
+    if (fp == NULL) return 0;
+    while (fread(&user, sizeof(User), 1, fp) == 1)
+    {
+        if (user.active && user.role == STUDENT &&
+            strcmp(user.userId, userId) == 0)
+        {
+            fclose(fp);
+            return 1;
+        }
+    }
+    fclose(fp);
+    return 0;
+}
+
 /* -------------------------------------------------
    SEND NOTIFICATION
 ------------------------------------------------- */
 
-static void sendNotification(void)
+static void sendNotification(const User *sender)
 {
     FILE *fp;
     Notification notification;
     char recipient[MAX_ID];
+    int admin = isAdmin(sender);
 
-    printf("\n========== SEND NOTIFICATION ==========\n");
+    printf("\n========== SEND NOTIFICATION TO STUDENTS ==========\n");
 
-    readLine("Enter recipient User ID (or ALL): ",
+    readLine(admin ? "Enter recipient User ID (or ALL): " :
+                     "Enter Student User ID (or ALL for all students): ",
              recipient, sizeof(recipient));
 
     if (strlen(recipient) == 0)
@@ -148,8 +168,20 @@ static void sendNotification(void)
         return;
     }
 
-    if (strcmp(recipient, "ALL") != 0 &&
-        !userExists(recipient))
+    if (!admin && sender->role != DRIVER)
+    {
+        puts("Access denied. Only drivers and administrators can send notifications.");
+        return;
+    }
+
+    if (!admin && strcmp(recipient, "ALL") != 0 &&
+        !activeStudentExists(recipient))
+    {
+        puts("No active student account found for that User ID.");
+        return;
+    }
+
+    if (admin && strcmp(recipient, "ALL") != 0 && !userExists(recipient))
     {
         printf("User not found or inactive.\n");
         return;
@@ -161,7 +193,10 @@ static void sendNotification(void)
              sizeof(notification.notificationId),
              "N%ld", (long)time(NULL));
 
-    strcpy(notification.recipientUserId, recipient);
+    if (!admin && strcmp(recipient, "ALL") == 0)
+        strcpy(notification.recipientUserId, "STUDENTS");
+    else
+        strcpy(notification.recipientUserId, recipient);
 
     readLine("Enter notification message: ",
              notification.message,
@@ -231,7 +266,9 @@ static void viewNotifications(const User *loggedInUser)
         int visible = isAdmin(loggedInUser) ||
                       strcmp(notification.recipientUserId,
                              loggedInUser->userId) == 0 ||
-                      strcmp(notification.recipientUserId, "ALL") == 0;
+                      strcmp(notification.recipientUserId, "ALL") == 0 ||
+                      (loggedInUser->role == STUDENT &&
+                       strcmp(notification.recipientUserId, "STUDENTS") == 0);
 
         if (!visible)
         {
@@ -304,7 +341,9 @@ static void markNotificationRead(const User *loggedInUser)
             (isAdmin(loggedInUser) ||
              strcmp(notification.recipientUserId,
                     loggedInUser->userId) == 0 ||
-             strcmp(notification.recipientUserId, "ALL") == 0))
+             strcmp(notification.recipientUserId, "ALL") == 0 ||
+             (loggedInUser->role == STUDENT &&
+              strcmp(notification.recipientUserId, "STUDENTS") == 0)))
         {
             notification.isRead = 1;
             found = 1;
@@ -418,6 +457,10 @@ void notificationManagementMenu(const User *loggedInUser)
         {
             printf("4. Send Notification\n");
         }
+        else if (loggedInUser->role == DRIVER)
+        {
+            printf("4. Send Notification to Students\n");
+        }
 
         printf("0. Back\n");
 
@@ -438,9 +481,9 @@ void notificationManagementMenu(const User *loggedInUser)
                 break;
 
             case 4:
-                if (isAdmin(loggedInUser))
+                if (isAdmin(loggedInUser) || loggedInUser->role == DRIVER)
                 {
-                    sendNotification();
+                    sendNotification(loggedInUser);
                 }
                 else
                 {
@@ -459,249 +502,3 @@ void notificationManagementMenu(const User *loggedInUser)
     } while (choice != 0);
 }
 
-/* -------------------------------------------------
-   REPORT: FEE SUMMARY
-------------------------------------------------- */
-
-static void generateFeeReport(void)
-{
-    FILE *fp;
-    FeeRecord fee;
-
-    int paid = 0;
-    int pending = 0;
-    float totalAmount = 0.0f;
-    float paidAmount = 0.0f;
-    float pendingAmount = 0.0f;
-
-    fp = fopen(FEES_FILE, "rb");
-
-    printf("\n========== FEE REPORT ==========\n");
-
-    if (fp == NULL)
-    {
-        printf("No fee records available.\n");
-        return;
-    }
-
-    while (fread(&fee, sizeof(FeeRecord), 1, fp) == 1)
-    {
-        totalAmount += fee.amount;
-
-        if (fee.status == FEE_PAID)
-        {
-            paid++;
-            paidAmount += fee.amount;
-        }
-        else
-        {
-            pending++;
-            pendingAmount += fee.amount;
-        }
-    }
-
-    fclose(fp);
-
-    printf("Total Fee Records : %d\n", paid + pending);
-    printf("Paid Records      : %d\n", paid);
-    printf("Pending Records   : %d\n", pending);
-    printf("Total Amount      : %.2f\n", totalAmount);
-    printf("Collected Amount  : %.2f\n", paidAmount);
-    printf("Pending Amount    : %.2f\n", pendingAmount);
-}
-
-/* -------------------------------------------------
-   REPORT: COMPLAINT SUMMARY
-------------------------------------------------- */
-
-static void generateComplaintReport(void)
-{
-    FILE *fp;
-    Complaint complaint;
-
-    int total = 0;
-    int open = 0;
-    int resolved = 0;
-
-    fp = fopen(COMPLAINT_FILE, "rb");
-
-    printf("\n========== COMPLAINT REPORT ==========\n");
-
-    if (fp == NULL)
-    {
-        printf("No complaint records available.\n");
-        return;
-    }
-
-    while (fread(&complaint, sizeof(Complaint), 1, fp) == 1)
-    {
-        total++;
-
-        if (complaint.status == COMPLAINT_OPEN)
-        {
-            open++;
-        }
-        else if (complaint.status == COMPLAINT_RESOLVED)
-        {
-            resolved++;
-        }
-    }
-
-    fclose(fp);
-
-    printf("Total Complaints    : %d\n", total);
-    printf("Open Complaints     : %d\n", open);
-    printf("Resolved Complaints : %d\n", resolved);
-}
-
-/* -------------------------------------------------
-   REPORT: ATTENDANCE SUMMARY
-------------------------------------------------- */
-
-static void generateAttendanceReport(void)
-{
-    FILE *fp;
-    Attendance attendance;
-
-    int total = 0;
-    int present = 0;
-    int absent = 0;
-
-    fp = fopen(ATTENDANCE_FILE, "rb");
-
-    printf("\n========== ATTENDANCE REPORT ==========\n");
-
-    if (fp == NULL)
-    {
-        printf("No attendance records available.\n");
-        return;
-    }
-
-    while (fread(&attendance, sizeof(Attendance), 1, fp) == 1)
-    {
-        total++;
-
-        if (attendance.status == PRESENT)
-        {
-            present++;
-        }
-        else if (attendance.status == ABSENT)
-        {
-            absent++;
-        }
-    }
-
-    fclose(fp);
-
-    printf("Total Records : %d\n", total);
-    printf("Present       : %d\n", present);
-    printf("Absent        : %d\n", absent);
-
-    if (total > 0)
-    {
-        printf("Attendance Percentage: %.2f%%\n",
-               (float)present * 100.0f / total);
-    }
-}
-
-/* -------------------------------------------------
-   OVERALL SYSTEM REPORT
-------------------------------------------------- */
-
-static void generateOverallReport(void)
-{
-    printf("\n========== OVERALL SYSTEM REPORT ==========\n");
-
-    printf("Users               : %ld\n",
-           countRecords(USER_FILE, sizeof(User)));
-
-    printf("Students            : %ld\n",
-           countRecords(STUDENT_FILE, sizeof(Student)));
-
-    printf("Drivers             : %ld\n",
-           countRecords(DRIVER_FILE, sizeof(Driver)));
-
-    printf("Buses               : %ld\n",
-           countRecords(BUS_FILE, sizeof(Bus)));
-
-    printf("Routes              : %ld\n",
-           countRecords(ROUTE_FILE, sizeof(Route)));
-
-    printf("Stops               : %ld\n",
-           countRecords(STOP_FILE, sizeof(Stop)));
-
-    printf("Trips               : %ld\n",
-           countRecords(TRIP_FILE, sizeof(Trip)));
-
-    printf("Student Allocations : %ld\n",
-           countRecords(ALLOCATION_FILE, sizeof(StudentAllocation)));
-
-    printf("Attendance Records  : %ld\n",
-           countRecords(ATTENDANCE_FILE, sizeof(Attendance)));
-
-    printf("Fee Records         : %ld\n",
-           countRecords(FEES_FILE, sizeof(FeeRecord)));
-
-    printf("Complaints          : %ld\n",
-           countRecords(COMPLAINT_FILE, sizeof(Complaint)));
-
-    printf("Maintenance Records : %ld\n",
-           countRecords(MAINTENANCE_FILE, sizeof(MaintenanceReport)));
-
-    printf("Notifications       : %ld\n",
-           countRecords(NOTIFICATION_FILE, sizeof(Notification)));
-}
-
-/* -------------------------------------------------
-   REPORT MANAGEMENT MENU
-------------------------------------------------- */
-
-void reportManagementMenu(const User *loggedInUser)
-{
-    int choice;
-
-    if (!isAdmin(loggedInUser))
-    {
-        printf("Access denied. Admin privileges required.\n");
-        return;
-    }
-
-    do
-    {
-        printf("\n========== REPORT MANAGEMENT ==========\n");
-        printf("1. Overall System Report\n");
-        printf("2. Fee Report\n");
-        printf("3. Complaint Report\n");
-        printf("4. Attendance Report\n");
-        printf("0. Back\n");
-
-        choice = readChoice();
-
-        switch (choice)
-        {
-            case 1:
-                generateOverallReport();
-                break;
-
-            case 2:
-                generateFeeReport();
-                break;
-
-            case 3:
-                generateComplaintReport();
-                break;
-
-            case 4:
-                generateAttendanceReport();
-                break;
-
-            case 0:
-                printf("Returning to previous menu.\n");
-                break;
-
-            default:
-                printf("Invalid choice.\n");
-        }
-
-    } while (choice != 0);
-}

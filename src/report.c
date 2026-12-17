@@ -1,11 +1,11 @@
-
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "../include/report.h"
 
-/* Existing project data files */
 #define STUDENT_FILE     "data/students.dat"
+#define USER_FILE        "data/users.dat"
 #define DRIVER_FILE      "data/drivers.dat"
 #define BUS_FILE         "data/buses.dat"
 #define STOP_FILE        "data/stops.dat"
@@ -17,543 +17,539 @@
 #define COMPLAINT_FILE   "data/complaints.dat"
 #define MAINTENANCE_FILE "data/maintenance.dat"
 
-/* Read menu choice safely */
 static int readChoice(void)
 {
-    char input[32];
-    char *end;
-    long choice;
-
-    if (fgets(input, sizeof(input), stdin) == NULL)
-        return -1;
-
-    choice = strtol(input, &end, 10);
-
-    if (end == input)
-        return -1;
-
-    while (*end == ' ' || *end == '\t' ||
-           *end == '\n' || *end == '\r')
-        end++;
-
-    if (*end != '\0')
-        return -1;
-
-    return (int)choice;
+    char input[32], *end;
+    long value;
+    if (!fgets(input, sizeof input, stdin)) return -1;
+    value = strtol(input, &end, 10);
+    if (end == input) return -1;
+    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
+    return *end == '\0' ? (int)value : -1;
 }
 
-/* Count records in a binary file */
-static long countRecords(const char *fileName, size_t recordSize)
+static void printTitle(const char *title)
 {
-    FILE *fp;
-    long count = 0;
-    char buffer[sizeof(MaintenanceReport)];
-
-    fp = fopen(fileName, "rb");
-
-    if (fp == NULL)
-        return 0;
-
-    /*
-       Read records using a buffer large enough for all
-       structures used by this report module.
-    */
-    if (recordSize > sizeof(buffer))
-    {
-        fclose(fp);
-        return -1;
-    }
-
-    while (fread(buffer, recordSize, 1, fp) == 1)
-        count++;
-
-    fclose(fp);
-    return count;
+    puts("\n============================================================");
+    printf("  %s\n", title);
+    puts("============================================================");
 }
 
-/* 1. Student report */
+static void printRecord(const char *kind, const char *id)
+{
+    puts("\n------------------------------------------------------------");
+    printf("%s: %s\n", kind, id);
+}
+
+static void printField(const char *label, const char *value)
+{
+    printf("  %-18s : %s\n", label, value);
+}
+
+static void lookupUserName(const char *userId, char *name, size_t size)
+{
+    FILE *fp = fopen(USER_FILE, "rb");
+    User user;
+    snprintf(name, size, "Unknown");
+    if (!fp) return;
+    while (fread(&user, sizeof user, 1, fp) == 1)
+        if (!strcmp(user.userId, userId))
+        {
+            snprintf(name, size, "%s", user.name);
+            fclose(fp);
+            return;
+        }
+    fclose(fp);
+}
+
+static void studentLabel(const char *studentId, char *label, size_t size)
+{
+    FILE *fp = fopen(STUDENT_FILE, "rb");
+    Student student;
+    char name[MAX_NAME];
+    snprintf(label, size, "%s", studentId);
+    if (!fp) return;
+    while (fread(&student, sizeof student, 1, fp) == 1)
+        if (!strcmp(student.studentId, studentId))
+        {
+            fclose(fp);
+            lookupUserName(student.userId, name, sizeof name);
+            snprintf(label, size, "%s (%s)", studentId, name);
+            return;
+        }
+    fclose(fp);
+}
+
+static void driverLabel(const char *driverId, char *label, size_t size)
+{
+    FILE *fp = fopen(DRIVER_FILE, "rb");
+    Driver driver;
+    char name[MAX_NAME];
+    snprintf(label, size, "%s", driverId);
+    if (!fp) return;
+    while (fread(&driver, sizeof driver, 1, fp) == 1)
+        if (!strcmp(driver.driverId, driverId))
+        {
+            fclose(fp);
+            lookupUserName(driver.userId, name, sizeof name);
+            snprintf(label, size, "%s (%s)", driverId, name);
+            return;
+        }
+    fclose(fp);
+}
+
+static void busDetails(const char *busId, char *details, size_t size)
+{
+    FILE *fp = fopen(BUS_FILE, "rb");
+    Bus bus;
+    snprintf(details, size, "%s (details unavailable)", busId);
+    if (!fp) return;
+    while (fread(&bus, sizeof bus, 1, fp) == 1)
+        if (!strcmp(bus.busId, busId))
+        {
+            snprintf(details, size, "%s, registration %s, capacity %d, %s",
+                     bus.busId, bus.registrationNo, bus.capacity,
+                     bus.active ? "Active" : "Inactive");
+            fclose(fp);
+            return;
+        }
+    fclose(fp);
+}
+
+static void routeName(const char *routeId, char *name, size_t size)
+{
+    FILE *fp = fopen(ROUTE_FILE, "rb");
+    Route route;
+    snprintf(name, size, "%s", routeId);
+    if (!fp) return;
+    while (fread(&route, sizeof route, 1, fp) == 1)
+        if (!strcmp(route.routeId, routeId))
+        {
+            snprintf(name, size, "%s (%s)", route.routeId, route.routeName);
+            fclose(fp);
+            return;
+        }
+    fclose(fp);
+}
+
+static void stopName(const char *stopId, char *name, size_t size)
+{
+    FILE *fp = fopen(STOP_FILE, "rb");
+    Stop stop;
+    snprintf(name, size, "%s", stopId);
+    if (!fp) return;
+    while (fread(&stop, sizeof stop, 1, fp) == 1)
+        if (!strcmp(stop.stopId, stopId))
+        {
+            snprintf(name, size, "%s (%s)", stop.stopId, stop.stopName);
+            fclose(fp);
+            return;
+        }
+    fclose(fp);
+}
+
+static const char *tripStatus(TripStatus status)
+{
+    switch (status)
+    {
+        case SCHEDULED: return "Scheduled";
+        case ON_ROUTE: return "On route";
+        case DELAYED: return "Delayed";
+        case ARRIVED: return "Arrived";
+        default: return "Unknown";
+    }
+}
+
+static void printAllocatedStudents(const char *busId, const char *routeId)
+{
+    FILE *fp = fopen(ALLOCATION_FILE, "rb");
+    StudentAllocation allocation;
+    int found = 0;
+    if (!fp) { puts("      (Allocation file is unavailable.)"); return; }
+    while (fread(&allocation, sizeof allocation, 1, fp) == 1)
+        if (!strcmp(allocation.busId, busId) &&
+            !strcmp(allocation.routeId, routeId))
+        {
+            char student[2 * MAX_NAME + MAX_ID + 8], stop[2 * MAX_NAME + MAX_ID + 8];
+            studentLabel(allocation.studentId, student, sizeof student);
+            stopName(allocation.stopId, stop, sizeof stop);
+            printRecord("Allocated student", allocation.allocationId);
+            printField("Student", student);
+            printField("Pickup stop", stop);
+            printField("Status", allocation.active ? "Active" : "Inactive");
+            found = 1;
+        }
+    if (!found) puts("      No students are allocated to this bus and route.");
+    fclose(fp);
+}
+
+static void printRouteStops(const Route *route)
+{
+    int i;
+    if (route->numberOfStops <= 0) { puts("  Stops: none"); return; }
+    puts("  Ordered stops:");
+    for (i = 0; i < route->numberOfStops && i < MAX_STOPS_PER_ROUTE; ++i)
+    {
+        char stop[2 * MAX_NAME + MAX_ID + 8];
+        stopName(route->stopIds[i], stop, sizeof stop);
+        printf("    %d. %s\n", i + 1, stop);
+    }
+}
+
 void generateStudentReport(void)
 {
-    FILE *fp;
+    FILE *fp = fopen(STUDENT_FILE, "rb");
     Student student;
-
-    int total = 0;
-    int active = 0;
-    int inactive = 0;
-
-    fp = fopen(STUDENT_FILE, "rb");
-
-    if (fp == NULL)
+    int count = 0;
+    printTitle("STUDENT REPORT");
+    if (!fp) { puts("No student records are available."); return; }
+    while (fread(&student, sizeof student, 1, fp) == 1)
     {
-        printf("\nUnable to open student data file.\n");
-        return;
+        char name[MAX_NAME];
+        FILE *allocFp;
+        StudentAllocation allocation;
+        int allocations = 0;
+        lookupUserName(student.userId, name, sizeof name);
+        printRecord("Student record", student.studentId);
+        printField("Name", name);
+        printField("User ID", student.userId);
+        printField("Department", student.department);
+        { char value[16]; snprintf(value, sizeof value, "%d", student.semester); printField("Semester", value); }
+        printField("Phone", student.phone);
+        printField("Status", student.active ? "Active" : "Inactive");
+        allocFp = fopen(ALLOCATION_FILE, "rb");
+        if (allocFp)
+        {
+            while (fread(&allocation, sizeof allocation, 1, allocFp) == 1)
+                if (!strcmp(allocation.studentId, student.studentId))
+                {
+                    char bus[128], route[2 * MAX_NAME + MAX_ID + 8], stop[2 * MAX_NAME + MAX_ID + 8];
+                    busDetails(allocation.busId, bus, sizeof bus);
+                    routeName(allocation.routeId, route, sizeof route);
+                    stopName(allocation.stopId, stop, sizeof stop);
+                    printRecord("Bus allocation", allocation.allocationId);
+                    printField("Bus", bus);
+                    printField("Route", route);
+                    printField("Pickup stop", stop);
+                    printField("Status", allocation.active ? "Active" : "Inactive");
+                    allocations++;
+                }
+            fclose(allocFp);
+        }
+        if (!allocations) puts("  Bus allocation: none");
+        count++;
     }
-
-    printf("\n========== STUDENT REPORT ==========\n");
-
-    while (fread(&student, sizeof(Student), 1, fp) == 1)
-    {
-        total++;
-
-        if (student.active)
-            active++;
-        else
-            inactive++;
-    }
-
     fclose(fp);
-
-    printf("Total Students   : %d\n", total);
-    printf("Active Students  : %d\n", active);
-    printf("Inactive Students: %d\n", inactive);
+    if (!count) puts("No student records are available.");
 }
 
-/* 2. Driver and bus report */
 void generateDriverBusReport(void)
 {
-    FILE *fp;
+    FILE *fp = fopen(DRIVER_FILE, "rb");
     Driver driver;
-    Bus bus;
-
-    int totalDrivers = 0;
-    int activeDrivers = 0;
-    int totalBuses = 0;
-    int activeBuses = 0;
-
-    fp = fopen(DRIVER_FILE, "rb");
-
-    if (fp != NULL)
+    int count = 0;
+    printTitle("DRIVER, BUS, ROUTE AND STUDENT REPORT");
+    if (!fp) { puts("No driver records are available."); return; }
+    while (fread(&driver, sizeof driver, 1, fp) == 1)
     {
-        while (fread(&driver, sizeof(Driver), 1, fp) == 1)
+        char name[MAX_NAME];
+        FILE *tripFp;
+        Trip trip;
+        int assigned = 0;
+        lookupUserName(driver.userId, name, sizeof name);
+        printRecord("Driver", driver.driverId);
+        printField("Name", name);
+        printField("User ID", driver.userId);
+        printField("License", driver.licenseNo);
+        printField("Phone", driver.phone);
+        printField("Status", driver.active ? "Active" : "Inactive");
+        tripFp = fopen(TRIP_FILE, "rb");
+        if (tripFp)
         {
-            totalDrivers++;
-
-            if (driver.active)
-                activeDrivers++;
+            while (fread(&trip, sizeof trip, 1, tripFp) == 1)
+                if (!strcmp(trip.driverId, driver.driverId))
+                {
+                    char bus[128], route[2 * MAX_NAME + MAX_ID + 8];
+                    busDetails(trip.busId, bus, sizeof bus);
+                    routeName(trip.routeId, route, sizeof route);
+                    printRecord("Assignment / trip", trip.tripId);
+                    printField("Bus", bus);
+                    printField("Route", route);
+                    { char value[MAX_DATE + MAX_TIME + 2]; snprintf(value, sizeof value, "%s %s", trip.date, trip.time); printField("Date / time", value); }
+                    printField("Trip status", tripStatus(trip.status));
+                    printAllocatedStudents(trip.busId, trip.routeId);
+                    assigned++;
+                }
+            fclose(tripFp);
         }
-
-        fclose(fp);
+        if (!assigned) puts("  Bus/route assignment: none recorded in trips.");
+        count++;
     }
-    else
-    {
-        printf("\nUnable to open driver data file.\n");
-    }
+    fclose(fp);
+    if (!count) puts("No driver records are available.");
 
     fp = fopen(BUS_FILE, "rb");
-
-    if (fp != NULL)
+    if (!fp) { puts("\nNo bus records are available."); return; }
     {
-        while (fread(&bus, sizeof(Bus), 1, fp) == 1)
+        Bus bus;
+        printTitle("BUS RECORDS");
+        while (fread(&bus, sizeof bus, 1, fp) == 1)
         {
-            totalBuses++;
-
-            if (bus.active)
-                activeBuses++;
+            FILE *tripFp = fopen(TRIP_FILE, "rb");
+            Trip trip;
+            int used = 0;
+            char capacity[24];
+            printRecord("Bus", bus.busId);
+            printField("Registration", bus.registrationNo);
+            snprintf(capacity, sizeof capacity, "%d", bus.capacity);
+            printField("Capacity", capacity);
+            printField("Status", bus.active ? "Active" : "Inactive");
+            if (tripFp)
+            {
+                while (fread(&trip, sizeof trip, 1, tripFp) == 1)
+                    if (!strcmp(trip.busId, bus.busId))
+                    {
+                        char driverName[2 * MAX_NAME + MAX_ID + 8], route[2 * MAX_NAME + MAX_ID + 8];
+                        driverLabel(trip.driverId, driverName, sizeof driverName);
+                        routeName(trip.routeId, route, sizeof route);
+                        printRecord("Assignment / trip", trip.tripId);
+                        printField("Driver", driverName);
+                        printField("Route", route);
+                        { char value[MAX_DATE + MAX_TIME + 2]; snprintf(value, sizeof value, "%s %s", trip.date, trip.time); printField("Date / time", value); }
+                        printField("Trip status", tripStatus(trip.status));
+                        printAllocatedStudents(trip.busId, trip.routeId);
+                        used++;
+                    }
+                fclose(tripFp);
+            }
+            if (!used) puts("  No trip or driver assignment recorded.");
         }
-
-        fclose(fp);
     }
-    else
-    {
-        printf("\nUnable to open bus data file.\n");
-    }
-
-    printf("\n====== DRIVER AND BUS REPORT ======\n");
-
-    printf("\nDriver Details\n");
-    printf("Total Drivers : %d\n", totalDrivers);
-    printf("Active Drivers: %d\n", activeDrivers);
-
-    printf("\nBus Details\n");
-    printf("Total Buses   : %d\n", totalBuses);
-    printf("Active Buses  : %d\n", activeBuses);
+    fclose(fp);
 }
 
-/* 3. Route and stop report */
 void generateRouteStopReport(void)
 {
-    FILE *fp;
+    FILE *fp = fopen(ROUTE_FILE, "rb");
     Route route;
-    Stop stop;
-
-    int totalRoutes = 0;
-    int activeRoutes = 0;
-    int totalStops = 0;
-
-    fp = fopen(ROUTE_FILE, "rb");
-
-    if (fp != NULL)
+    int count = 0;
+    printTitle("ROUTE AND STOP REPORT");
+    if (!fp) { puts("No route records are available."); return; }
+    while (fread(&route, sizeof route, 1, fp) == 1)
     {
-        while (fread(&route, sizeof(Route), 1, fp) == 1)
+        FILE *tripFp;
+        Trip trip;
+        int trips = 0;
+        printRecord("Route", route.routeId);
+        printField("Name", route.routeName);
+        printField("Status", route.active ? "Active" : "Inactive");
+        printRouteStops(&route);
+        tripFp = fopen(TRIP_FILE, "rb");
+        if (tripFp)
         {
-            totalRoutes++;
-
-            if (route.active)
-                activeRoutes++;
+            while (fread(&trip, sizeof trip, 1, tripFp) == 1)
+                if (!strcmp(trip.routeId, route.routeId))
+                {
+                    char bus[128], driver[2 * MAX_NAME + MAX_ID + 8];
+                    busDetails(trip.busId, bus, sizeof bus);
+                    driverLabel(trip.driverId, driver, sizeof driver);
+                    printRecord("Trip on route", trip.tripId);
+                    { char value[MAX_DATE + MAX_TIME + 2]; snprintf(value, sizeof value, "%s %s", trip.date, trip.time); printField("Date / time", value); }
+                    printField("Driver", driver);
+                    printField("Bus", bus);
+                    printField("Status", tripStatus(trip.status));
+                    printAllocatedStudents(trip.busId, trip.routeId);
+                    trips++;
+                }
+            fclose(tripFp);
         }
-
-        fclose(fp);
+        if (!trips) puts("      Trips on route: none");
+        count++;
     }
-    else
-    {
-        printf("\nUnable to open route data file.\n");
-    }
+    fclose(fp);
+    if (!count) puts("No route records are available.");
 
     fp = fopen(STOP_FILE, "rb");
-
-    if (fp != NULL)
+    if (fp)
     {
-        while (fread(&stop, sizeof(Stop), 1, fp) == 1)
-            totalStops++;
-
+        Stop stop;
+        printTitle("ALL STOP RECORDS");
+        while (fread(&stop, sizeof stop, 1, fp) == 1)
+        {
+            printRecord("Stop", stop.stopId);
+            printField("Name", stop.stopName);
+        }
         fclose(fp);
     }
-    else
-    {
-        printf("\nUnable to open stop data file.\n");
-    }
-
-    printf("\n======= ROUTE AND STOP REPORT =======\n");
-    printf("Total Routes : %d\n", totalRoutes);
-    printf("Active Routes: %d\n", activeRoutes);
-    printf("Total Stops  : %d\n", totalStops);
+    else puts("No stop records are available.");
 }
 
-/* 4. Trip report */
 void generateTripReport(void)
 {
-    FILE *fp;
+    FILE *fp = fopen(TRIP_FILE, "rb");
     Trip trip;
-
-    int total = 0;
-    int scheduled = 0;
-    int onRoute = 0;
-    int delayed = 0;
-    int arrived = 0;
-
-    fp = fopen(TRIP_FILE, "rb");
-
-    if (fp == NULL)
+    int count = 0;
+    printTitle("TRIP REPORT");
+    if (!fp) { puts("No trip records are available."); return; }
+    while (fread(&trip, sizeof trip, 1, fp) == 1)
     {
-        printf("\nUnable to open trip data file.\n");
-        return;
+        char driver[2 * MAX_NAME + MAX_ID + 8], bus[128], route[2 * MAX_NAME + MAX_ID + 8];
+        driverLabel(trip.driverId, driver, sizeof driver);
+        busDetails(trip.busId, bus, sizeof bus);
+        routeName(trip.routeId, route, sizeof route);
+        printRecord("Trip", trip.tripId);
+        printField("Date", trip.date);
+        printField("Time", trip.time);
+        printField("Status", tripStatus(trip.status));
+        printField("Driver", driver);
+        printField("Bus", bus);
+        printField("Route", route);
+        printAllocatedStudents(trip.busId, trip.routeId);
+        count++;
     }
-
-    while (fread(&trip, sizeof(Trip), 1, fp) == 1)
-    {
-        total++;
-
-        switch (trip.status)
-        {
-            case SCHEDULED:
-                scheduled++;
-                break;
-
-            case ON_ROUTE:
-                onRoute++;
-                break;
-
-            case DELAYED:
-                delayed++;
-                break;
-
-            case ARRIVED:
-                arrived++;
-                break;
-
-            default:
-                break;
-        }
-    }
-
     fclose(fp);
-
-    printf("\n========== TRIP REPORT ==========\n");
-    printf("Total Trips       : %d\n", total);
-    printf("Scheduled Trips   : %d\n", scheduled);
-    printf("Trips On Route    : %d\n", onRoute);
-    printf("Delayed Trips     : %d\n", delayed);
-    printf("Arrived Trips     : %d\n", arrived);
+    if (!count) puts("No trip records are available.");
 }
 
-/* 5. Fee report */
 void generateFeeReport(void)
 {
-    FILE *fp;
+    FILE *fp = fopen(FEES_FILE, "rb");
     FeeRecord fee;
-
-    int totalRecords = 0;
-    int paidRecords = 0;
-    int pendingRecords = 0;
-
-    double totalAmount = 0.0;
-    double paidAmount = 0.0;
-    double pendingAmount = 0.0;
-
-    fp = fopen(FEES_FILE, "rb");
-
-    if (fp == NULL)
+    int count = 0;
+    double total = 0.0, paid = 0.0, pending = 0.0;
+    printTitle("FEE REPORT");
+    if (!fp) { puts("No fee records are available."); return; }
+    while (fread(&fee, sizeof fee, 1, fp) == 1)
     {
-        printf("\nUnable to open fee data file.\n");
-        return;
+        char student[2 * MAX_NAME + MAX_ID + 8];
+        studentLabel(fee.studentId, student, sizeof student);
+        printRecord("Fee record", fee.feeId);
+        printField("Student", student);
+        { char value[16]; snprintf(value, sizeof value, "%d", fee.semester); printField("Semester", value); }
+        printField("Academic year", fee.academicYear);
+        { char value[40]; snprintf(value, sizeof value, "Rs. %.2f", fee.amount); printField("Amount", value); }
+        printField("Status", fee.status == FEE_PAID ? "Paid" : "Pending");
+        printField("Payment date", fee.paymentDate[0] ? fee.paymentDate : "Not paid");
+        total += fee.amount;
+        if (fee.status == FEE_PAID) paid += fee.amount; else pending += fee.amount;
+        count++;
     }
-
-    while (fread(&fee, sizeof(FeeRecord), 1, fp) == 1)
-    {
-        totalRecords++;
-        totalAmount += fee.amount;
-
-        if (fee.status == FEE_PAID)
-        {
-            paidRecords++;
-            paidAmount += fee.amount;
-        }
-        else if (fee.status == FEE_PENDING)
-        {
-            pendingRecords++;
-            pendingAmount += fee.amount;
-        }
-    }
-
     fclose(fp);
-
-    printf("\n========== FEE REPORT ==========\n");
-    printf("Total Fee Records : %d\n", totalRecords);
-    printf("Paid Records      : %d\n", paidRecords);
-    printf("Pending Records   : %d\n", pendingRecords);
-
-    printf("\nTotal Fee Amount  : Rs. %.2f\n", totalAmount);
-    printf("Paid Fee Amount   : Rs. %.2f\n", paidAmount);
-    printf("Pending Fee Amount: Rs. %.2f\n", pendingAmount);
+    puts("\nFEE TOTALS");
+    printf("  Records : %d\n  Total   : Rs. %.2f\n  Paid    : Rs. %.2f\n  Pending : Rs. %.2f\n",
+           count, total, paid, pending);
+    if (!count) puts("No fee records are available.");
 }
 
-/* 6. Complaint report */
 void generateComplaintReport(void)
 {
-    FILE *fp;
+    FILE *fp = fopen(COMPLAINT_FILE, "rb");
     Complaint complaint;
-
-    int total = 0;
-    int open = 0;
-    int resolved = 0;
-
-    fp = fopen(COMPLAINT_FILE, "rb");
-
-    if (fp == NULL)
+    int count = 0;
+    printTitle("COMPLAINT REPORT");
+    if (!fp) { puts("No complaint records are available."); return; }
+    while (fread(&complaint, sizeof complaint, 1, fp) == 1)
     {
-        printf("\nUnable to open complaint data file.\n");
-        return;
+        char student[2 * MAX_NAME + MAX_ID + 8];
+        studentLabel(complaint.studentId, student, sizeof student);
+        printRecord("Complaint", complaint.complaintId);
+        printField("Student", student);
+        printField("Status", complaint.status == COMPLAINT_RESOLVED ? "Resolved" : "Open");
+        printField("Submitted", complaint.createdAt);
+        printField("Description", complaint.complaintText);
+        printField("Response", complaint.responseText[0] ? complaint.responseText : "No response yet");
+        printField("Responded", complaint.respondedAt[0] ? complaint.respondedAt : "Not responded");
+        count++;
     }
-
-    while (fread(&complaint, sizeof(Complaint), 1, fp) == 1)
-    {
-        total++;
-
-        if (complaint.status == COMPLAINT_OPEN)
-            open++;
-        else if (complaint.status == COMPLAINT_RESOLVED)
-            resolved++;
-    }
-
     fclose(fp);
-
-    printf("\n======== COMPLAINT REPORT ========\n");
-    printf("Total Complaints   : %d\n", total);
-    printf("Open Complaints    : %d\n", open);
-    printf("Resolved Complaints: %d\n", resolved);
+    if (!count) puts("No complaint records are available.");
 }
 
-/* 7. Maintenance report */
 void generateMaintenanceReport(void)
 {
-    FILE *fp;
-    MaintenanceReport maintenance;
-
-    int total = 0;
-
-    fp = fopen(MAINTENANCE_FILE, "rb");
-
-    if (fp == NULL)
+    FILE *fp = fopen(MAINTENANCE_FILE, "rb");
+    MaintenanceReport report;
+    int count = 0;
+    printTitle("MAINTENANCE REPORT");
+    if (!fp) { puts("No maintenance records are available yet."); return; }
+    while (fread(&report, sizeof report, 1, fp) == 1)
     {
-        printf("\nUnable to open maintenance data file.\n");
-        return;
+        char bus[128];
+        busDetails(report.busId, bus, sizeof bus);
+        printRecord("Maintenance record", report.maintenanceId);
+        printField("Bus", bus);
+        printField("Date", report.date);
+        printField("Description", report.description);
+        count++;
     }
-
-    printf("\n======= MAINTENANCE REPORT =======\n");
-
-    while (fread(&maintenance, sizeof(MaintenanceReport), 1, fp) == 1)
-    {
-        total++;
-
-        printf("\nMaintenance ID: %s\n", maintenance.maintenanceId);
-        printf("Bus ID        : %s\n", maintenance.busId);
-        printf("Description   : %s\n", maintenance.description);
-        printf("Date          : %s\n", maintenance.date);
-    }
-
     fclose(fp);
-
-    printf("\nTotal Maintenance Records: %d\n", total);
+    printf("\nTotal maintenance records: %d\n", count);
+    if (!count) puts("No maintenance records are available yet.");
 }
 
-/* 8. Attendance report */
 void generateAttendanceReport(void)
 {
-    FILE *fp;
+    FILE *fp = fopen(ATTENDANCE_FILE, "rb");
     Attendance attendance;
-
-    int total = 0;
-    int present = 0;
-    int absent = 0;
-
-    fp = fopen(ATTENDANCE_FILE, "rb");
-
-    if (fp == NULL)
+    int total = 0, present = 0, absent = 0;
+    printTitle("ATTENDANCE REPORT");
+    if (!fp) { puts("No attendance records are available."); return; }
+    while (fread(&attendance, sizeof attendance, 1, fp) == 1)
     {
-        printf("\nUnable to open attendance data file.\n");
-        return;
-    }
-
-    while (fread(&attendance, sizeof(Attendance), 1, fp) == 1)
-    {
+        char driver[2 * MAX_NAME + MAX_ID + 8];
+        driverLabel(attendance.driverId, driver, sizeof driver);
+        printRecord("Attendance record", attendance.attendanceId);
+        printField("Driver", driver);
+        printField("Date", attendance.date);
+        printField("Status", attendance.status == PRESENT ? "Present" : "Absent");
+        if (attendance.status == PRESENT) present++; else absent++;
         total++;
-
-        if (attendance.status == PRESENT)
-            present++;
-        else if (attendance.status == ABSENT)
-            absent++;
     }
-
     fclose(fp);
-
-    printf("\n======= ATTENDANCE REPORT =======\n");
-    printf("Total Attendance Records: %d\n", total);
-    printf("Present Records         : %d\n", present);
-    printf("Absent Records          : %d\n", absent);
+    printf("\nATTENDANCE TOTALS\n  Total   : %d\n  Present : %d\n  Absent  : %d\n", total, present, absent);
+    if (!total) puts("No attendance records are available.");
 }
 
-/* 9. Overall transport report */
 void generateOverallReport(void)
 {
-    printf("\n======= OVERALL TRANSPORT REPORT =======\n");
-
-    printf("\nStudent Records    : %ld",
-           countRecords(STUDENT_FILE, sizeof(Student)));
-
-    printf("\nDriver Records     : %ld",
-           countRecords(DRIVER_FILE, sizeof(Driver)));
-
-    printf("\nBus Records        : %ld",
-           countRecords(BUS_FILE, sizeof(Bus)));
-
-    printf("\nRoute Records      : %ld",
-           countRecords(ROUTE_FILE, sizeof(Route)));
-
-    printf("\nStop Records       : %ld",
-           countRecords(STOP_FILE, sizeof(Stop)));
-
-    printf("\nTrip Records       : %ld",
-           countRecords(TRIP_FILE, sizeof(Trip)));
-
-    printf("\nAllocation Records : %ld",
-           countRecords(ALLOCATION_FILE, sizeof(StudentAllocation)));
-
-    printf("\nAttendance Records : %ld",
-           countRecords(ATTENDANCE_FILE, sizeof(Attendance)));
-
-    printf("\nFee Records        : %ld",
-           countRecords(FEES_FILE, sizeof(FeeRecord)));
-
-    printf("\nComplaint Records  : %ld",
-           countRecords(COMPLAINT_FILE, sizeof(Complaint)));
-
-    printf("\nMaintenance Records: %ld\n",
-           countRecords(MAINTENANCE_FILE, sizeof(MaintenanceReport)));
+    printTitle("COMPLETE TRANSPORT RECORDS");
+    generateStudentReport();
+    generateDriverBusReport();
+    generateRouteStopReport();
+    generateTripReport();
+    generateFeeReport();
+    generateComplaintReport();
+    generateMaintenanceReport();
+    generateAttendanceReport();
 }
 
-/* Report management menu */
 void reportManagementMenu(const User *loggedInUser)
 {
     int choice;
-
-    if (loggedInUser == NULL)
+    if (!loggedInUser || (loggedInUser->role != TRANSPORT_ADMIN && loggedInUser->role != SUPER_ADMIN))
     {
-        printf("\nInvalid user.\n");
+        puts("Access denied. Administrator permission required.");
         return;
     }
-
-    if (loggedInUser->role != TRANSPORT_ADMIN &&
-        loggedInUser->role != SUPER_ADMIN)
-    {
-        printf("\nAccess denied! Only administrators can view reports.\n");
-        return;
-    }
-
     do
     {
-        printf("\n====================================\n");
-        printf("          REPORT MANAGEMENT\n");
-        printf("====================================\n");
-        printf("1. Student Report\n");
-        printf("2. Driver and Bus Report\n");
-        printf("3. Route and Stop Report\n");
-        printf("4. Trip Report\n");
-        printf("5. Fee Report\n");
-        printf("6. Complaint Report\n");
-        printf("7. Maintenance Report\n");
-        printf("8. Attendance Report\n");
-        printf("9. Overall Transport Report\n");
-        printf("0. Back to Main Menu\n");
-        printf("------------------------------------\n");
+        puts("\n====================================\n          REPORT MANAGEMENT\n====================================");
+        puts("1. Student Report\n2. Driver and Bus Report\n3. Route and Stop Report\n4. Trip Report\n5. Fee Report\n6. Complaint Report\n7. Maintenance Report\n8. Attendance Report\n9. Overall Detailed Report\n0. Back to Main Menu");
         printf("Enter your choice: ");
-
         choice = readChoice();
-
         switch (choice)
         {
-            case 1:
-                generateStudentReport();
-                break;
-
-            case 2:
-                generateDriverBusReport();
-                break;
-
-            case 3:
-                generateRouteStopReport();
-                break;
-
-            case 4:
-                generateTripReport();
-                break;
-
-            case 5:
-                generateFeeReport();
-                break;
-
-            case 6:
-                generateComplaintReport();
-                break;
-
-            case 7:
-                generateMaintenanceReport();
-                break;
-
-            case 8:
-                generateAttendanceReport();
-                break;
-
-            case 9:
-                generateOverallReport();
-                break;
-
-            case 0:
-                printf("\nReturning to main menu...\n");
-                break;
-
-            default:
-                printf("\nInvalid choice. Please try again.\n");
+            case 1: generateStudentReport(); break;
+            case 2: generateDriverBusReport(); break;
+            case 3: generateRouteStopReport(); break;
+            case 4: generateTripReport(); break;
+            case 5: generateFeeReport(); break;
+            case 6: generateComplaintReport(); break;
+            case 7: generateMaintenanceReport(); break;
+            case 8: generateAttendanceReport(); break;
+            case 9: generateOverallReport(); break;
+            case 0: puts("Returning to main menu..."); break;
+            default: puts("Invalid choice.");
         }
-
     } while (choice != 0);
 }

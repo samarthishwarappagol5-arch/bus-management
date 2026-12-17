@@ -8,6 +8,6 @@
 void notificationManagementMenu(const User *loggedInUser);
 
 /* Reports */
-void reportManagementMenu(const User *loggedInUser);
 
 #endif
+
